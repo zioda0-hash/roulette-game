@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>룰렛 게임 🎯</title>
+
+<meta name="theme-color" content="#7C5CEF">
+<meta name="description" content="항목을 입력하고 룰렛을 돌려서 랜덤으로 결과를 뽑는 게임 앱">
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+
+<!-- iOS 홈화면 설치 대응 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="룰렛게임">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --purple: #7C5CEF;
+    --teal: #00C2A8;
+    --bg: #F5F3FF;
+    --card-bg: #FFFFFF;
+    --text: #241F3D;
+    --text-dim: #7A7591;
+    --border: #E7E2FA;
+    --danger: #E8555A;
+    --radius: 16px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17142B;
+      --card-bg: #221D3D;
+      --text: #F1EFFB;
+      --text-dim: #ABA4CC;
+      --border: #352E57;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  .app {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: calc(20px + var(--safe-top)) 16px calc(32px + var(--safe-bottom));
+    min-height: 100vh;
+  }
+
+  .app-header {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .app-header h1 {
+    font-size: 22px;
+    margin: 0 0 4px;
+    background: linear-gradient(90deg, var(--purple), var(--teal));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .card h2 {
+    font-size: 15px;
+    margin: 0 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .count-badge {
+    background: var(--purple);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    min-width: 20px;
+    text-align: center;
+  }
+
+  /* ===== 휠 ===== */
+  .wheel-card { text-align: center; }
+  .wheel-wrap {
+    position: relative;
+    width: min(340px, 78vw);
+    height: min(340px, 78vw);
+    margin: 4px auto 18px;
+  }
+  .pointer {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 24px solid var(--teal);
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,0.25));
+    z-index: 5;
+  }
+  canvas#wheel {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    box-shadow: 0 0 0 6px var(--bg), 0 0 0 8px var(--border), 0 10px 30px rgba(0,0,0,0.15);
+  }
+  .hub {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 52px;
+    height: 52px;
+    background: linear-gradient(135deg, var(--purple), var(--teal));
+    border: 3px solid var(--card-bg);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 800;
+    color: #fff;
+    cursor: pointer;
+    z-index: 4;
+    user-select: none;
+  }
+  .hub:active { transform: translate(-50%, -50%) scale(0.94); }
+
+  .hint {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 13px;
+    margin: 0 0 10px;
+  }
+  .history-box { margin-top: 12px; }
+  .history-box strong { color: var(--text); font-size: 13px; }
+  .history-box ol {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    max-height: 90px;
+    overflow-y: auto;
+    font-size: 13px;
+    color: var(--text-dim);
+    text-align: left;
+  }
+
+  /* ===== 버튼 ===== */
+  .btn {
+    border: none;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 12px 16px;
+    transition: transform .08s ease, opacity .15s ease;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-add { background: var(--purple); color: #fff; }
+  .btn-primary {
+    background: linear-gradient(90deg, var(--purple), var(--teal));
+    color: #fff;
+    width: 100%;
+  }
+  .btn-large { padding: 15px; font-size: 16px; border-radius: 14px; }
+  .btn-ghost {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-size: 13px;
+    padding: 9px 12px;
+  }
+
+  /* ===== 항목 입력 ===== */
+  .input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .input-row input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+  }
+  .input-row input[type="text"]:focus {
+    outline: 2px solid var(--purple);
+    outline-offset: -1px;
+  }
+
+  input[type="color"].color-input {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0;
+    background: none;
+    cursor: pointer;
+  }
+  input[type="color"].color-input::-webkit-color-swatch-wrapper { padding: 3px; }
+  input[type="color"].color-input::-webkit-color-swatch { border: none; border-radius: 8px; }
+  input[type="color"].color-input::-moz-color-swatch { border: none; border-radius: 8px; }
+
+  /* ===== 항목 목록 (칩) ===== */
+  .chip-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 6px 5px 8px;
+    font-size: 14px;
+  }
+  .chip .chip-color {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    padding: 0;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .chip .chip-color::-webkit-color-swatch-wrapper { padding: 0; }
+  .chip .chip-color::-webkit-color-swatch { border: none; border-radius: 50%; }
+  .chip .chip-color::-moz-color-swatch { border: none; border-radius: 50%; }
+  .chip .chip-name { word-break: break-all; }
+  .chip .chip-remove {
+    border: none;
+    background: var(--border);
+    color: var(--text);
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .slider-row label { flex: none; }
+  .slider-row input[type="range"] {
+    flex: 1;
+    accent-color: var(--purple);
+  }
+  .slider-row span {
+    flex: none;
+    min-width: 34px;
+    text-align: right;
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .game-toolbar {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .game-toolbar .btn { flex: 1; }
+
+  /* ===== 결과 모달 ===== */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 16, 40, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 50;
+  }
+  .modal-backdrop[hidden] { display: none; }
+
+  .modal-card {
+    background: var(--card-bg);
+    border-radius: 20px;
+    padding: 28px 24px;
+    text-align: center;
+    max-width: 320px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: pop .25s ease;
+  }
+  @keyframes pop {
+    from { transform: scale(.85); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .modal-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-dim);
+    margin: 0;
+  }
+  .modal-dest {
+    font-size: 30px;
+    font-weight: 800;
+    margin: 10px 0 22px;
+    word-break: break-all;
+    background: linear-gradient(90deg, var(--purple), var(--teal));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .modal-actions .btn { flex: 1; }
+
+  canvas#confetti {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 60;
+  }
+
+  /* ===== 설치 토스트 ===== */
+  .install-toast {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(16px + var(--safe-bottom));
+    background: var(--text);
+    color: var(--bg);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+    z-index: 60;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+  }
+  .install-toast[hidden] { display: none; }
+  .install-toast button {
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .install-toast-action[hidden] { display: none; }
+  .install-toast-action {
+    background: linear-gradient(90deg, var(--purple), var(--teal)) !important;
+    border-radius: 8px !important;
+    padding: 6px 12px !important;
+    font-size: 13px !important;
+    font-weight: 700;
+    flex: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="app-header">
+    <h1>🎯 룰렛 게임</h1>
+    <p class="subtitle">항목을 입력하고 돌려서 랜덤으로 결과를 뽑아보세요</p>
+  </header>
+
+  <div class="card wheel-card">
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <canvas id="wheel" width="500" height="500"></canvas>
+      <div class="hub" id="hub" title="클릭해서 돌리기">GO</div>
+    </div>
+    <button class="btn btn-primary btn-large" id="spinBtn">🎲 룰렛 돌리기</button>
+
+    <div class="history-box" id="history" hidden>
+      <strong>최근 결과</strong>
+      <ol id="historyList"></ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>참가 항목 <span class="count-badge" id="countBadge">0</span></h2>
+    <div class="input-row">
+      <input type="color" id="colorInput" class="color-input" title="색상 선택">
+      <input type="text" id="itemInput" placeholder="항목 입력 후 Enter" maxlength="20">
+      <button class="btn btn-add" id="addBtn">추가</button>
+    </div>
+    <ul class="chip-list" id="itemList"></ul>
+    <p class="hint" id="emptyHint">항목을 2개 이상 추가해주세요</p>
+
+    <label class="toggle-row">
+      <input type="checkbox" id="removeWinnerToggle">
+      당첨 항목 자동 제거 (제비뽑기 모드)
+    </label>
+
+    <div class="slider-row">
+      <label for="fontSizeSlider">글자 크기</label>
+      <input type="range" id="fontSizeSlider" min="10" max="32" step="1" value="16">
+      <span id="fontSizeValue">16px</span>
+    </div>
+
+    <div class="game-toolbar">
+      <button class="btn btn-ghost" id="shuffleColorsBtn">🎨 색상 섞기</button>
+      <button class="btn btn-ghost" id="clearBtn">🗑️ 전체 삭제</button>
+      <button class="btn btn-ghost" id="sampleBtn">✨ 예시 채우기</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="overlay" hidden>
+  <div class="modal-card">
+    <p class="modal-name">당첨 결과</p>
+    <p class="modal-dest" id="winnerText">-</p>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="closeResultBtn">확인</button>
+      <button class="btn btn-ghost" id="spinAgainBtn">다시 돌리기</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<!-- 설치 안내 토스트 -->
+<div id="installToast" class="install-toast" hidden>
+  <span id="installToastText"></span>
+  <button id="installToastAction" class="install-toast-action" hidden>설치</button>
+  <button id="installToastClose" aria-label="닫기">✕</button>
+</div>
+
+<script>
+(function () {
+  const COLORS = [
+    "#7C5CEF", "#00C2A8", "#F59E0B", "#E8555A", "#3B82F6",
+    "#EC4899", "#22C55E", "#EAB308", "#8B5CF6", "#06B6D4",
+    "#F97316", "#10B981", "#D946EF", "#F43F5E", "#84CC16"
+  ];
+
+  const STORAGE_KEY = "roulette_items_v1";
+  const FONT_SIZE_KEY = "roulette_font_size_v1";
+  let items = load();
+  let labelFontSize = Number(localStorage.getItem(FONT_SIZE_KEY)) || 16;
+  let currentAngle = 0; // radians, rotation of wheel
+  let spinning = false;
+  const history = [];
+
+  const canvas = document.getElementById("wheel");
+  const ctx = canvas.getContext("2d");
+  const itemListEl = document.getElementById("itemList");
+  const emptyHint = document.getElementById("emptyHint");
+  const countBadge = document.getElementById("countBadge");
+  const spinBtn = document.getElementById("spinBtn");
+  const hub = document.getElementById("hub");
+  const overlay = document.getElementById("overlay");
+  const winnerText = document.getElementById("winnerText");
+  const historyBox = document.getElementById("history");
+  const historyList = document.getElementById("historyList");
+  const removeWinnerToggle = document.getElementById("removeWinnerToggle");
+  const fontSizeSlider = document.getElementById("fontSizeSlider");
+  const fontSizeValue = document.getElementById("fontSizeValue");
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      }
+    } catch (e) {}
+    return [
+      { name: "치킨", color: COLORS[0] },
+      { name: "피자", color: COLORS[1] },
+      { name: "초밥", color: COLORS[2] },
+      { name: "떡볶이", color: COLORS[3] },
+    ];
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  }
+
+  function getContrastTextColor(hexColor) {
+    const hex = hexColor.replace("#", "");
+    const full = hex.length === 3 ? hex.split("").map((c) => c + c).join("") : hex;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    // WCAG relative luminance
+    const [rl, gl, bl] = [r, g, b].map((c) => {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    const luminance = 0.2126 * rl + 0.7152 * gl + 0.0722 * bl;
+    return luminance > 0.5 ? "#241F3D" : "#FFFFFF";
+  }
+
+  function renderList() {
+    itemListEl.innerHTML = "";
+    emptyHint.style.display = items.length === 0 ? "block" : "none";
+    countBadge.textContent = items.length;
+
+    items.forEach((item, idx) => {
+      const li = document.createElement("li");
+      li.className = "chip";
+
+      const colorInput = document.createElement("input");
+      colorInput.type = "color";
+      colorInput.className = "chip-color";
+      colorInput.value = item.color;
+      colorInput.title = "색상 변경";
+      colorInput.oninput = () => {
+        items[idx].color = colorInput.value;
+        save();
+        drawWheel();
+      };
+
+      const name = document.createElement("span");
+      name.className = "chip-name";
+      name.textContent = item.name;
+
+      const del = document.createElement("button");
+      del.className = "chip-remove";
+      del.textContent = "✕";
+      del.onclick = () => {
+        items.splice(idx, 1);
+        save();
+        renderList();
+        drawWheel();
+      };
+
+      li.appendChild(colorInput);
+      li.appendChild(name);
+      li.appendChild(del);
+      itemListEl.appendChild(li);
+    });
+
+    spinBtn.disabled = items.length < 2;
+    hub.style.opacity = items.length < 2 ? "0.5" : "1";
+  }
+
+  function drawWheel() {
+    const size = canvas.width;
+    const cx = size / 2;
+    const cy = size / 2;
+    const radius = size / 2 - 6;
+    ctx.clearRect(0, 0, size, size);
+
+    if (items.length === 0) {
+      ctx.save();
+      ctx.fillStyle = "rgba(124,92,239,0.08)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#7A7591";
+      ctx.font = "16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("항목을 추가하세요", cx, cy);
+      ctx.restore();
+      return;
+    }
+
+    const n = items.length;
+    const sliceAngle = (Math.PI * 2) / n;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(currentAngle);
+
+    for (let i = 0; i < n; i++) {
+      const start = i * sliceAngle;
+      const end = start + sliceAngle;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, radius, start, end);
+      ctx.closePath();
+      ctx.fillStyle = items[i].color;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // label
+      ctx.save();
+      ctx.rotate(start + sliceAngle / 2);
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = getContrastTextColor(items[i].color);
+      ctx.font = `700 ${labelFontSize}px sans-serif`;
+      let label = items[i].name;
+      const maxChars = n > 10 ? 6 : 10;
+      if (label.length > maxChars) label = label.slice(0, maxChars - 1) + "…";
+      ctx.fillText(label, radius - 14, 0);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function addItem(name, color) {
+    name = name.trim();
+    if (!name) return;
+    if (!color) color = COLORS[items.length % COLORS.length];
+    items.push({ name, color });
+    save();
+    renderList();
+    drawWheel();
+  }
+
+  const colorInput = document.getElementById("colorInput");
+  colorInput.value = COLORS[items.length % COLORS.length];
+
+  document.getElementById("addBtn").onclick = () => {
+    const input = document.getElementById("itemInput");
+    addItem(input.value, colorInput.value);
+    input.value = "";
+    input.focus();
+    colorInput.value = COLORS[items.length % COLORS.length];
+  };
+  document.getElementById("itemInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") document.getElementById("addBtn").click();
+  });
+
+  document.getElementById("clearBtn").onclick = () => {
+    if (items.length === 0) return;
+    if (confirm("모든 항목을 삭제할까요?")) {
+      items = [];
+      save();
+      renderList();
+      drawWheel();
+    }
+  };
+
+  document.getElementById("sampleBtn").onclick = () => {
+    items = [
+      { name: "치킨", color: COLORS[0] },
+      { name: "피자", color: COLORS[1] },
+      { name: "초밥", color: COLORS[2] },
+      { name: "떡볶이", color: COLORS[3] },
+      { name: "라면", color: COLORS[4] },
+      { name: "국밥", color: COLORS[5] },
+    ];
+    save();
+    renderList();
+    drawWheel();
+  };
+
+  document.getElementById("shuffleColorsBtn").onclick = () => {
+    const shuffled = [...COLORS].sort(() => Math.random() - 0.5);
+    items = items.map((item, i) => ({ ...item, color: shuffled[i % shuffled.length] }));
+    save();
+    renderList();
+    drawWheel();
+  };
+
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function spin() {
+    if (spinning || items.length < 2) return;
+    spinning = true;
+    spinBtn.disabled = true;
+
+    const n = items.length;
+    const sliceAngle = (Math.PI * 2) / n;
+    const winnerIndex = Math.floor(Math.random() * n);
+
+    // Pointer is at top; want winner slice's center to land under the
+    // pointer (-PI/2 direction) after applying the final rotation.
+    const winnerCenterAngle = winnerIndex * sliceAngle + sliceAngle / 2;
+    const targetPointer = -Math.PI / 2;
+    const extraSpins = 6 + Math.floor(Math.random() * 3); // 6-8 full turns
+    let delta = targetPointer - winnerCenterAngle - currentAngle;
+    delta = ((delta % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const totalRotation = delta + extraSpins * Math.PI * 2;
+
+    const startAngle = currentAngle;
+    const duration = 4200;
+    const startTime = performance.now();
+
+    function animate(now) {
+      const elapsed = now - startTime;
+      const t = Math.min(elapsed / duration, 1);
+      const eased = easeOutCubic(t);
+      currentAngle = startAngle + totalRotation * eased;
+      drawWheel();
+      if (t < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        currentAngle = (startAngle + totalRotation) % (Math.PI * 2);
+        drawWheel();
+        finishSpin(winnerIndex);
+      }
+    }
+    requestAnimationFrame(animate);
+  }
+
+  function finishSpin(winnerIndex) {
+    spinning = false;
+    spinBtn.disabled = items.length < 2;
+    const winner = items[winnerIndex];
+    winnerText.textContent = winner.name;
+    overlay.hidden = false;
+    launchConfetti();
+
+    history.unshift(winner.name);
+    if (history.length > 8) history.pop();
+    historyBox.hidden = false;
+    historyList.innerHTML = "";
+    history.forEach((h) => {
+      const li = document.createElement("li");
+      li.textContent = h;
+      historyList.appendChild(li);
+    });
+
+    if (removeWinnerToggle.checked) {
+      items.splice(winnerIndex, 1);
+      save();
+      renderList();
+      drawWheel();
+    }
+  }
+
+  spinBtn.onclick = spin;
+  hub.onclick = spin;
+
+  document.getElementById("closeResultBtn").onclick = () => {
+    overlay.hidden = true;
+  };
+  document.getElementById("spinAgainBtn").onclick = () => {
+    overlay.hidden = true;
+    setTimeout(spin, 150);
+  };
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) overlay.hidden = true;
+  });
+
+  // --- confetti ---
+  const confettiCanvas = document.getElementById("confetti");
+  const cctx = confettiCanvas.getContext("2d");
+  let confettiParticles = [];
+  let confettiAnimId = null;
+
+  function resizeConfetti() {
+    confettiCanvas.width = window.innerWidth;
+    confettiCanvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeConfetti);
+  resizeConfetti();
+
+  function launchConfetti() {
+    confettiParticles = [];
+    const count = 120;
+    for (let i = 0; i < count; i++) {
+      confettiParticles.push({
+        x: confettiCanvas.width / 2,
+        y: confettiCanvas.height / 3,
+        vx: (Math.random() - 0.5) * 12,
+        vy: Math.random() * -10 - 4,
+        gravity: 0.35,
+        size: Math.random() * 6 + 4,
+        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+        rotation: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.3,
+        life: 0,
+        maxLife: 90 + Math.random() * 30,
+      });
+    }
+    if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+    animateConfetti();
+  }
+
+  function animateConfetti() {
+    cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    let alive = false;
+    confettiParticles.forEach((p) => {
+      if (p.life >= p.maxLife) return;
+      alive = true;
+      p.vy += p.gravity;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rotation += p.vr;
+      p.life++;
+      const alpha = 1 - p.life / p.maxLife;
+      cctx.save();
+      cctx.globalAlpha = Math.max(alpha, 0);
+      cctx.translate(p.x, p.y);
+      cctx.rotate(p.rotation);
+      cctx.fillStyle = p.color;
+      cctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+      cctx.restore();
+    });
+    if (alive) {
+      confettiAnimId = requestAnimationFrame(animateConfetti);
+    } else {
+      cctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    }
+  }
+
+  fontSizeSlider.value = labelFontSize;
+  fontSizeValue.textContent = labelFontSize + "px";
+  fontSizeSlider.addEventListener("input", () => {
+    labelFontSize = Number(fontSizeSlider.value);
+    fontSizeValue.textContent = labelFontSize + "px";
+    localStorage.setItem(FONT_SIZE_KEY, String(labelFontSize));
+    drawWheel();
+  });
+
+  // init
+  renderList();
+  drawWheel();
+
+  /* ============ PWA: 서비스워커 & 설치 안내 ============ */
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+  }
+
+  const installToast = document.getElementById("installToast");
+  const installToastText = document.getElementById("installToastText");
+  const installToastAction = document.getElementById("installToastAction");
+  const installToastClose = document.getElementById("installToastClose");
+
+  let deferredPrompt = null;
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const dismissedKey = "rouletteGame.installDismissed";
+
+  function showInstallToast(text, showAction) {
+    if (localStorage.getItem(dismissedKey) === "1") return;
+    installToastText.textContent = text;
+    installToastAction.hidden = !showAction;
+    installToast.hidden = false;
+  }
+  installToastClose.addEventListener("click", () => {
+    installToast.hidden = true;
+    localStorage.setItem(dismissedKey, "1");
+  });
+
+  if (!isStandalone) {
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      showInstallToast("휴대폰에 앱처럼 설치할 수 있어요", true);
+    });
+    installToastAction.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installToast.hidden = true;
+    });
+    if (isIOS) {
+      showInstallToast('공유 버튼(⬆️) → "홈 화면에 추가"로 설치할 수 있어요', false);
+    }
+  }
+})();
+</script>
+</body>
+</html>
